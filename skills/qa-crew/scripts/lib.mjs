@@ -16,8 +16,10 @@ export class UsageError extends Error {}
 // folder ignores itself, so auth states and screenshots never reach git and
 // the project's own .gitignore is not touched.
 // It is found from any folder inside the project: the nearest .qa-crew up
-// the tree, or a new one at the repository root (or here, outside a repo).
-export function workspace(root = process.env.QA_CREW_DIR) {
+// the tree, or the repository root (or here, outside a repo). Only init
+// creates it, so checking or listing never leaves a folder behind.
+export function workspace({ create = false } = {}) {
+  const root = process.env.QA_CREW_DIR;
   let base = root ? resolve(root) : null;
   if (!base) {
     for (let d = process.cwd(); ; d = dirname(d)) {
@@ -36,6 +38,7 @@ export function workspace(root = process.env.QA_CREW_DIR) {
     }
   }
   const dir = join(base, ".qa-crew");
+  if (!create) return dir;
   mkdirSync(dir, { recursive: true });
   const ignore = join(dir, ".gitignore");
   if (!existsSync(ignore)) writeFileSync(ignore, "*\n");

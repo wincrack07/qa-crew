@@ -70,7 +70,7 @@ node <skill>/scripts/browser.mjs login --role admin --user admin@example.test --
 node <skill>/scripts/browser.mjs login --role cashier                 # a window opens; the user logs in
 ```
 
-- `.qa-crew/` holds the config, the saved logins, the sessions and the map, and ignores itself in git.
+- `.qa-crew/` holds the config, the saved logins, the sessions and the map, and ignores itself in git. Only `init` creates it: `doctor`, `list` and `report` leave nothing behind.
 - If the app is not running, start it with the project's own command in the background, and stop it at the end.
 - A role without an account: with the user's yes, and only in write mode, the admin session creates one through the app, with the tag in its name.
 - If Playwright is missing, `doctor` prints the one command that installs it outside the project.

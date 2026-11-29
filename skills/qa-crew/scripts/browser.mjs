@@ -101,7 +101,7 @@ function describeMode(cfg) {
 }
 
 function init(flags) {
-  const ws = workspace();
+  const ws = workspace({ create: true });
   if (typeof flags.url !== "string") throw new UsageError("init needs --url <the app's address>, like --url http://localhost:3000");
   let url;
   try {
