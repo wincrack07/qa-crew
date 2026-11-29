@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { UsageError, classify, config, isLogout, launch, neverWord, askWord, patternOf, readJson, sameOrigin, tokens, workspace, writeJson } from "./lib.mjs";
+import { UsageError, classify, classifySocket, config, isLogout, launch, neverWord, askWord, patternOf, readJson, sameOrigin, tokens, workspace, writeJson } from "./lib.mjs";
 import { inPage } from "./page.mjs";
 
 // Crawls the app once per role, read only, and writes what each role can
@@ -161,6 +161,24 @@ async function roleContext(browser, ws, role, cfg) {
     }
     return route.continue().catch(() => {});
   });
+  if (typeof context.routeWebSocket === "function") {
+    await context
+      .routeWebSocket(/.*/, (socket) => {
+        let server;
+        try {
+          server = socket.connectToServer();
+        } catch {
+          return;
+        }
+        socket.onMessage((message) => {
+          const verdict = classifySocket(socket.url(), message, { mode: "read" });
+          if (verdict) return context._qa?.seen.blocked.push(`WS ${new URL(socket.url()).pathname} · ${verdict.why}`);
+          server.send(message);
+        });
+        server.onMessage((message) => socket.send(message));
+      })
+      .catch(() => {});
+  }
   context.on("request", (req) => {
     context._qa?.inflight.add(req);
     const h = req.headers().authorization;

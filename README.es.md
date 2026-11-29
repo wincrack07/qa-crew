@@ -148,7 +148,7 @@ Cada acción queda registrada con lo que mandó y recibió, así el líder puede
 | Lo que mande un control peligroso | un clic en Eliminar, en un control sin nombre o dentro de un diálogo que pregunta si borrar | no: ese clic solo comprueba si la app pregunta antes |
 | Todo guardado, en producción | un host que no es local, privado ni con nombre de ambiente de pruebas | solo si el usuario dice que ese host es de pruebas |
 
-Los service workers quedan bloqueados para que nada pase por un lado, y los mensajes de WebSocket pasan por las mismas reglas.
+Los service workers quedan bloqueados para que nada pase por un lado, y los mensajes de WebSocket pasan por las mismas reglas. En modo lectura, por un socket solo salen pings, saludos y suscripciones.
 
 ## ✦ Los scripts
 

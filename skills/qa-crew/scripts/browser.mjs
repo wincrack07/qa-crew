@@ -10,6 +10,7 @@ import {
   UsageError,
   chromePath,
   classify,
+  classifySocket,
   config,
   controlDanger,
   launch,
@@ -18,7 +19,6 @@ import {
   patternOf,
   playwright,
   readJson,
-  requestWords,
   runTag,
   sameOrigin,
   tokens,
@@ -535,14 +535,9 @@ async function serve(dir) {
       return;
     }
     ws.onMessage((message) => {
-      const text = typeof message === "string" ? message : "";
-      const words = [];
-      try {
-        words.push(...requestWords({ method: "POST", url: ws.url().replace(/^ws/, "http"), body: text }).words);
-      } catch {}
-      const verdict = classify({ method: "POST", url: ws.url().replace(/^ws/, "http"), body: text }, { mode: "write", armed: state.armed, allow: info.allow, block: info.block });
-      if (verdict && verdict.rule !== "read") {
-        event({ kind: "blocked", method: "WS", path: pathOf(ws.url()), rule: verdict.rule, why: verdict.why, body: maskSecrets(text) });
+      const verdict = classifySocket(ws.url(), message, { mode: info.mode, armed: state.armed, allow: info.allow, block: info.block });
+      if (verdict) {
+        event({ kind: "blocked", method: "WS", path: pathOf(ws.url()), rule: verdict.rule, why: verdict.why, body: typeof message === "string" ? maskSecrets(message) : undefined });
         return;
       }
       server.send(message);

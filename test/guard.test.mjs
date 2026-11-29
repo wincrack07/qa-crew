@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, controlDanger, looksLikeTest, maskSecrets, patternOf, tokens } from "../skills/qa-crew/scripts/lib.mjs";
+import { classify, classifySocket, controlDanger, looksLikeTest, maskSecrets, patternOf, socketControl, tokens } from "../skills/qa-crew/scripts/lib.mjs";
 
 const write = { mode: "write" };
 const rule = (request, options = write) => classify(request, options)?.rule ?? null;
@@ -88,4 +88,45 @@ test("secrets are masked before they reach a log", () => {
   const out = maskSecrets('{"email":"a@example.com","password":"hunter2","card":"4242"}');
   assert.doesNotMatch(out, /hunter2|4242/);
   assert.match(out, /a@example.com/);
+});
+
+test("read mode lets out only the WebSocket messages that keep the socket open", () => {
+  const read = { mode: "read" };
+  const ws = "wss://shop.com/live/websocket?vsn=2.0.0";
+  for (const message of [
+    '[null,"12","phoenix","heartbeat",{}]',
+    '["4","4","lv:phx-F1","phx_join",{"url":"https://shop.com/orders"}]',
+    "2",
+    "40",
+    '{"command":"subscribe","identifier":"{\\"channel\\":\\"OrdersChannel\\"}"}',
+    '{"event":"pusher:subscribe","data":{"channel":"orders"}}',
+    '{"protocol":"json","version":1}\x1e',
+    '{"type":6}\x1e',
+    '{"type":"connection_init","payload":{}}',
+    '{"id":"1","type":"subscribe","payload":{"query":"subscription { orderAdded { id } }"}}',
+    '{"id":"1","type":"complete"}',
+    "SUBSCRIBE\nid:sub-0\ndestination:/topic/orders\n\n\0",
+    "\n",
+  ]) assert.equal(classifySocket(ws, message, read), null, message);
+  for (const message of [
+    '["4","9","lv:phx-F1","event",{"type":"form","event":"save","value":"name=Martillo"}]',
+    '42["order:update",{"id":7,"status":"paid"}]',
+    '{"command":"message","identifier":"{}","data":"{\\"action\\":\\"approve\\"}"}',
+    '{"id":"2","type":"subscribe","payload":{"query":"mutation { updateOrder(id: 7) { id } }"}}',
+    '{"type":1,"target":"SaveOrder","arguments":[7]}\x1e',
+    '{"action":"complete","order":7}',
+    "SEND\ndestination:/app/orders\n\n{}\0",
+  ]) assert.equal(classifySocket(ws, message, read)?.rule, "read", message);
+  assert.match(classifySocket(ws, Buffer.from([1, 2, 3]), read).why, /binary/);
+});
+
+test("WebSocket messages follow the same rules as requests", () => {
+  const ws = "ws://localhost:4000/socket";
+  assert.equal(classifySocket(ws, '["4","9","lv:1","event",{"type":"click","event":"save"}]', write), null);
+  assert.equal(classifySocket(ws, '["4","9","lv:1","event",{"type":"click","event":"delete"}]', write).rule, "never");
+  assert.equal(classifySocket(ws, '["4","9","lv:1","event",{"type":"click","event":"delete"}]', { mode: "read" }).rule, "never");
+  assert.equal(classifySocket(ws, '{"action":"refund","order":7}', write).rule, "ask");
+  assert.equal(classifySocket(ws, '[null,"12","phoenix","heartbeat",{}]', { ...write, armed: "a Delete button" }), null);
+  assert.equal(classifySocket(ws, '42["save",{}]', { ...write, armed: "a Delete button" }).rule, "armed");
+  assert.equal(socketControl(Buffer.from("2")), false);
 });

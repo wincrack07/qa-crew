@@ -264,6 +264,64 @@ export function classify(request, { mode = "read", armed = false, allow = [], bl
   return null;
 }
 
+// WebSocket messages that only keep a socket open: pings, handshakes, joins
+// and subscriptions of Socket.IO, Phoenix, ActionCable, Pusher, SignalR,
+// STOMP and graphql-ws. In read mode they are the only ones that go out, so
+// live pages keep loading while nothing that could change data does.
+const SOCKET_CONTROL = new Set(["ping", "pong", "heartbeat", "keepalive", "keep-alive", "subscribe", "unsubscribe", "connection_init", "connection_terminate", "phx_join", "phx_leave", "pusher:subscribe", "pusher:unsubscribe", "pusher:ping", "pusher:pong"]);
+
+function graphqlMutation(query) {
+  const bare = query.replace(/#[^\n]*/g, "").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  return /^\s*mutation\b|\}\s*mutation\b/.test(bare);
+}
+
+function controlFrame(frame) {
+  if (/^(?:ping|pong|heartbeat|keep-?alive|[0-6]|[23]probe|41|40(?:\/[\w\-/.]*,?)?(?:\{.*\})?)$/is.test(frame)) return true;
+  if (/^(?:CONNECT|STOMP|SUBSCRIBE|UNSUBSCRIBE|DISCONNECT)\r?\n/.test(frame)) return true;
+  let msg;
+  try {
+    msg = JSON.parse(frame);
+  } catch {
+    return false;
+  }
+  // Phoenix v2: [join_ref, ref, topic, event, payload]
+  if (Array.isArray(msg)) return msg.length === 5 && typeof msg[3] === "string" && SOCKET_CONTROL.has(msg[3]);
+  if (!msg || typeof msg !== "object") return false;
+  // SignalR: the handshake, then ping (6) and close (7)
+  if (typeof msg.protocol === "string" && Object.keys(msg).every((k) => k === "protocol" || k === "version")) return true;
+  if (msg.type === 6 || msg.type === 7) return true;
+  // graphql-ws sends queries and mutations alike as "subscribe"
+  const query = typeof msg.payload?.query === "string" ? msg.payload.query : typeof msg.query === "string" ? msg.query : null;
+  if (query !== null) return !graphqlMutation(query);
+  if ((msg.type === "complete" || msg.type === "stop") && Object.keys(msg).every((k) => k === "id" || k === "type")) return true;
+  for (const key of ["type", "event", "op", "action", "command", "method"]) {
+    if (typeof msg[key] === "string") return SOCKET_CONTROL.has(msg[key].toLowerCase());
+  }
+  return false;
+}
+
+export function socketControl(message) {
+  if (typeof message !== "string") return false;
+  // SignalR separates frames with 0x1e; a lone newline is a STOMP heartbeat.
+  return message
+    .split("\x1e")
+    .map((frame) => frame.replace(/\0$/, "").trim())
+    .filter(Boolean)
+    .every(controlFrame);
+}
+
+// Decides whether a WebSocket message from the page may reach the server.
+// The same rules as classify, except that in read mode, and right after a
+// destructive click, the messages that keep the socket open still pass.
+// Binary messages cannot be read, so read mode blocks them.
+export function classifySocket(url, message, options) {
+  const text = typeof message === "string" ? message : "";
+  const verdict = classify({ method: "POST", url: url.replace(/^ws/, "http"), body: text }, options);
+  if (!verdict) return null;
+  if ((verdict.rule === "read" || verdict.rule === "armed") && socketControl(message)) return null;
+  return typeof message === "string" ? verdict : { ...verdict, why: `${verdict.why} (a binary message)` };
+}
+
 // Why a control is dangerous to click, from its name, attributes, icon and
 // the dialog around it. Null when it looks safe.
 export function controlDanger({ name = "", hints = "", dialog = "" }, { allow = [], block = [] } = {}) {

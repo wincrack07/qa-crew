@@ -34,7 +34,7 @@ If the environment's own instructions say something different about how to call 
    - `title` with the role and the charter, and a fixed `clientRequestId` per tester and round.
 4. Do not check status in a loop. T3 wakes you when a tester finishes; read its report with `task_status`.
 5. A child on another machine cannot reach your sessions. Launch testers only where the app and `.qa-crew/` are.
-6. If a child refuses the brief because it came from another agent, launch that tester with the native tool instead. The brief's first line, which says the user asked for it, is there for that.
+6. If a child refuses the brief, do not reword it or launch it somewhere else to get past the refusal. Tell the user which tester refused and why, and ask whether to run that charter another way.
 
 ## Other agents
 

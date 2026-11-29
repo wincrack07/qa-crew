@@ -148,7 +148,7 @@ Every action is logged with what it sent and got, so the lead can check "saved" 
 | Anything a dangerous control sends | a click on Delete, on a control with no name, or inside a dialog that asks to delete | no: that click only proves whether the app asks first |
 | Every save, on production | a host that is not local, private or named like a test environment | only if the user names the host as a test environment |
 
-Service workers are blocked so nothing slips around it, and WebSocket messages pass through the same rules.
+Service workers are blocked so nothing slips around it, and WebSocket messages pass through the same rules. In read mode, only pings, handshakes and subscriptions go out on a socket.
 
 ## ✦ The scripts
 
