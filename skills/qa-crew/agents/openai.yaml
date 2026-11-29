@@ -1,0 +1,3 @@
+interface:
+  display_name: "QA Crew"
+  short_description: "Test every function of your app with one tester per role"

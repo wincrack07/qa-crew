@@ -1,0 +1,15 @@
+{
+  "pages": {
+    "/usuarios": ["admin"],
+    "/ajustes": ["admin"],
+    "/reportes": ["admin", "gerente"],
+    "/productos/nuevo": ["admin", "gerente"],
+    "/productos/:id/editar": ["admin", "gerente"],
+    "*": ["admin", "gerente", "cajero"]
+  },
+  "api": {
+    "/api/usuarios*": ["admin"],
+    "/api/reportes/*": ["admin", "gerente"],
+    "*": ["admin", "gerente", "cajero"]
+  }
+}
